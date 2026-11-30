@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProprioTrack3R: 3D Point Tracking with Humanoid Proprioception</title>
+
+<meta name="description" content="ProprioTrack3R: 3D point tracking with humanoid proprioception, without requiring visual inputs.">
+<meta property="og:title" content="ProprioTrack3R: 3D Point Tracking with Humanoid Proprioception">
+<meta property="og:description" content="3D point tracking with humanoid proprioception, without requiring visual inputs.">
+<meta property="og:type" content="website">
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23f2600c'/><circle cx='16' cy='16' r='5' fill='%23ffffff'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/css/style.css">
+</head>
+
+<body>
+
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="nav-brand" href="#top">ProprioTrack<span>3R</span></a>
+    <nav class="nav-links">
+      <a href="#abstract">Abstract</a>
+      <a href="#qualitative">Qualitative</a>
+      <a href="#comparisons">Comparisons</a>
+      <a href="#ablation">Ablation</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+    </nav>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="container">
+
+    <h1 class="title">
+      <span class="title-mark">ProprioTrack3R</span>
+      <span class="title-sub">3D Point Tracking with Humanoid Proprioception</span>
+    </h1>
+
+    <p class="authors">
+      <span class="author">Jay Karhade<sup>1,2</sup></span>
+      <span class="author">Haoyang He<sup>1,2</sup></span>
+      <span class="author">Jinyao Zhou<sup>1</sup></span>
+      <span class="author">Kabir Kedia<sup>2</sup></span>
+      <span class="author">Guilherme Marcelo<sup>1</sup></span>
+      <span class="author">Mahsa Raeisinezhad<sup>2</sup></span>
+      <span class="author">Jay Patrikar<sup>2</sup></span>
+      <span class="author">Dong-Ki Kim<sup>2</sup></span>
+      <span class="author">Deva Ramanan<sup>1</sup></span>
+      <span class="author">Sebastian Scherer<sup>1</sup></span>
+      <span class="author">Shayegan Omidshafiei<sup>2</sup></span>
+    </p>
+    <p class="affiliations">
+      <span><sup>1</sup>Carnegie Mellon University</span>
+      <span><sup>2</sup>FieldAI</span>
+    </p>
+    <p class="hero-links">
+      <a class="ctrl ctrl-primary" href="ProprioTrack3R_Website.pdf" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>
+        <span>Paper</span>
+      </a>
+    </p>
+
+    <p class="tldr">
+      <span class="tldr-tag">TLDR</span>
+      <span>
+        <strong>ProprioTrack3R</strong> predicts <em class="hl">dense 3D point tracks</em> and the
+        robot's <em class="hl">pelvis pose</em> from <em class="hl">proprioception alone</em>. Since
+        it never looks at an image, tracking keeps working when the object is hidden behind the robot
+        or drifts out of the camera's view.
+      </span>
+    </p>
+
+    <figure class="teaser">
+      <video src="assets/videos/teaser.mp4" autoplay muted loop playsinline controls
+             preload="auto"></video>
+      <figcaption>
+        ProprioTrack3R recovers dense 3D tracks and pelvis pose from proprioception.
+        Egocentric video is shown for reference.
+      </figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<section class="section" id="abstract">
+  <div class="container container-narrow">
+    <h2 class="section-title">Abstract</h2>
+    <div class="prose">
+      <p>
+        We present <strong>ProprioTrack3R</strong>, a feedforward model for 3D point tracking with
+        humanoid proprioception cues without requiring visual inputs. Existing humanoid
+        loco-manipulation policies often struggle to use visual egocentric cues because objects are
+        frequently occluded by the body or leave the field of view. Because of this, they often rely
+        on external motion-capture systems to provide object state, which severely limits deployment
+        in the wild. Our key insight is that proprioceptive feedback, such as joint angles, torques,
+        and actions, provides rich and efficient cues for estimating 3D scene motion during
+        humanoid&ndash;object interactions. ProprioTrack3R uses a multi-modal transformer to jointly
+        estimate the robot's pelvis pose and 3D point trajectories in a global coordinate frame. When
+        available, ProprioTrack3R can use additional inputs, such as images or a known root pose, to
+        further improve accuracy. ProprioTrack3R produces 2&ndash;3&times; more accurate 3D tracks and
+        supports longer temporal contexts efficiently than existing vision-only trackers, paving the
+        foundation for reliable 3D tracking in humanoid deployment.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt video-group" id="qualitative">
+  <div class="container">
+    <h2 class="section-title">ProprioTrack3R Qualitative Examples</h2>
+    <p class="section-lead">
+      Predictions on held-out objects, shown in the world frame beside the robot's egocentric view
+      of the same take. The model only sees proprioception; the camera view is here for reference.
+      Pick a sequence and drag a timeline to step through it.
+    </p>
+
+    <div class="pill-group" role="tablist" aria-label="Qualitative sequence" id="qual-tabs">
+      <button class="pill is-active" role="tab" aria-selected="true"
+              data-seq="basket" data-label="Basket">Basket</button>
+      <button class="pill" role="tab" aria-selected="false"
+              data-seq="chair1" data-label="Chair 1">Chair 1</button>
+      <button class="pill" role="tab" aria-selected="false"
+              data-seq="chair2" data-label="Chair 2">Chair 2</button>
+      <button class="pill" role="tab" aria-selected="false"
+              data-seq="clothesstand" data-label="Clothes stand">Clothes stand</button>
+    </div>
+
+    <div class="cmp-grid cmp-grid-2">
+
+      <figure class="cmp-card">
+        <figcaption class="cmp-head">
+          <span class="cmp-name">Egocentric view <span class="badge badge-muted" data-seq-label>Basket</span></span>
+        </figcaption>
+        <div class="video-wrap">
+          <video class="cmp-video" muted loop playsinline preload="auto"
+                 src="assets/videos/qualitative/basket_ego.mp4"
+                 data-src-template="assets/videos/qualitative/{seq}_ego.mp4"></video>
+        </div>
+        <div class="scrub">
+          <input type="range" class="scrub-range" min="0" max="1000" value="0" step="1"
+                 aria-label="Scrub egocentric view">
+          <span class="scrub-time mono">0:00 / 0:00</span>
+        </div>
+      </figure>
+
+      <figure class="cmp-card is-ours">
+        <figcaption class="cmp-head">
+          <span class="cmp-name">Predicted 3D tracks <span class="badge">Ours</span></span>
+        </figcaption>
+        <div class="video-wrap">
+          <video class="cmp-video" muted loop playsinline preload="auto"
+                 src="assets/videos/qualitative/basket_propriotrack3r.mp4"
+                 data-src-template="assets/videos/qualitative/{seq}_propriotrack3r.mp4"></video>
+        </div>
+        <div class="scrub">
+          <input type="range" class="scrub-range" min="0" max="1000" value="0" step="1"
+                 aria-label="Scrub predicted 3D tracks">
+          <span class="scrub-time mono">0:00 / 0:00</span>
+        </div>
+      </figure>
+
+    </div>
+
+    <div class="cmp-controls">
+      <button class="ctrl ctrl-playpause" aria-label="Play or pause both videos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+        <span>Pause</span>
+      </button>
+      <button class="ctrl ctrl-restart" aria-label="Restart both videos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/></svg>
+        <span>Restart</span>
+      </button>
+      <div class="master-scrub">
+        <input type="range" id="qual-master" class="scrub-range" min="0" max="1000" value="0" step="1"
+               aria-label="Scrub both videos together">
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="section video-group" id="comparisons">
+  <div class="container">
+    <h2 class="section-title">Baseline Comparisons</h2>
+    <p class="section-lead">
+      How vision-based trackers handle the same setting. They hold up while the object is visible,
+      then lose it once it goes behind the robot or leaves the frame, even when we hand them
+      ground-truth depth and camera pose.
+    </p>
+
+    <div class="pill-group" role="tablist" aria-label="Comparison sequence" id="cmp-tabs">
+      <button class="pill is-active" role="tab" aria-selected="true" data-seq="bucket">Bucket</button>
+      <button class="pill" role="tab" aria-selected="false" data-seq="dumbbell">Dumbbell</button>
+      <button class="pill" role="tab" aria-selected="false" data-seq="boxmedium">Box (Medium)</button>
+      <button class="pill" role="tab" aria-selected="false" data-seq="abo_outdoor">Outdoor</button>
+    </div>
+
+    <div class="cmp-grid" id="cmp-grid">
+
+      <figure class="cmp-card is-ours">
+        <figcaption class="cmp-head">
+          <span class="cmp-name">ProprioTrack3R <span class="badge">Ours</span></span>
+        </figcaption>
+        <div class="video-wrap">
+          <video class="cmp-video" muted loop playsinline preload="auto"
+                 src="assets/videos/comparisons/bucket_propriotrack3r_root.mp4"
+                 data-src-template="assets/videos/comparisons/{seq}_propriotrack3r_root.mp4"></video>
+        </div>
+        <div class="scrub">
+          <input type="range" class="scrub-range" min="0" max="1000" value="0" step="1"
+                 aria-label="Scrub ProprioTrack3R video">
+          <span class="scrub-time mono">0:00 / 0:00</span>
+        </div>
+      </figure>
+
+      <figure class="cmp-card">
+        <figcaption class="cmp-head">
+          <span class="cmp-name">4RC <span class="badge badge-muted">Vision only</span></span>
+        </figcaption>
+        <div class="video-wrap">
+          <video class="cmp-video" muted loop playsinline preload="auto"
+                 src="assets/videos/comparisons/bucket_4rc.mp4"
+                 data-src-template="assets/videos/comparisons/{seq}_4rc.mp4"></video>
+        </div>
+        <div class="scrub">
+          <input type="range" class="scrub-range" min="0" max="1000" value="0" step="1"
+                 aria-label="Scrub 4RC video">
+          <span class="scrub-time mono">0:00 / 0:00</span>
+        </div>
+      </figure>
+
+      <figure class="cmp-card">
+        <figcaption class="cmp-head">
+          <span class="cmp-name">CoTracker3 <span class="badge badge-muted">+ GT geometry</span></span>
+        </figcaption>
+        <div class="video-wrap">
+          <video class="cmp-video" muted loop playsinline preload="auto"
+                 src="assets/videos/comparisons/bucket_cotracker_gt.mp4"
+                 data-src-template="assets/videos/comparisons/{seq}_cotracker_gt.mp4"></video>
+        </div>
+        <div class="scrub">
+          <input type="range" class="scrub-range" min="0" max="1000" value="0" step="1"
+                 aria-label="Scrub CoTracker3 video">
+          <span class="scrub-time mono">0:00 / 0:00</span>
+        </div>
+      </figure>
+
+    </div>
+
+    <div class="cmp-controls">
+      <button class="ctrl ctrl-playpause" aria-label="Play or pause all videos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+        <span>Pause</span>
+      </button>
+      <button class="ctrl ctrl-restart" aria-label="Restart all videos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/></svg>
+        <span>Restart</span>
+      </button>
+      <div class="master-scrub">
+        <input type="range" id="cmp-master" class="scrub-range" min="0" max="1000" value="0" step="1"
+               aria-label="Scrub all videos together">
+      </div>
+    </div>
+
+    <p class="caption">Teleoperated G1 sequences recorded on the real robot.</p>
+  </div>
+</section>
+
+<section class="section section-alt video-group" id="ablation">
+  <div class="container">
+    <h2 class="section-title">Root Pose Ablation</h2>
+    <p class="section-lead">
+      Proprioception alone already fixes the object relative to the robot, but the pelvis trajectory
+      it implies can drift over a long take. Feeding in a known root pose removes that drift and
+      leaves the tracks anchored in the world frame.
+    </p>
+
+    <div class="cmp-grid">
+
+      <figure class="cmp-card">
+        <figcaption class="cmp-head">
+          <span class="cmp-name">Egocentric view <span class="badge badge-muted">Reference</span></span>
+        </figcaption>
+        <div class="video-wrap">
+          <video class="cmp-video" muted loop playsinline preload="auto"
+                 src="assets/videos/ablation/ego.mp4"></video>
+        </div>
+        <div class="scrub">
+          <input type="range" class="scrub-range" min="0" max="1000" value="0" step="1"
+                 aria-label="Scrub egocentric view">
+          <span class="scrub-time mono">0:00 / 0:00</span>
+        </div>
+      </figure>
+
+      <figure class="cmp-card">
+        <figcaption class="cmp-head">
+          <span class="cmp-name">ProprioTrack3R <span class="badge badge-muted">No root pose</span></span>
+        </figcaption>
+        <div class="video-wrap">
+          <video class="cmp-video" muted loop playsinline preload="auto"
+                 src="assets/videos/ablation/propriotrack3r.mp4"></video>
+        </div>
+        <div class="scrub">
+          <input type="range" class="scrub-range" min="0" max="1000" value="0" step="1"
+                 aria-label="Scrub prediction without root pose">
+          <span class="scrub-time mono">0:00 / 0:00</span>
+        </div>
+      </figure>
+
+      <figure class="cmp-card is-ours">
+        <figcaption class="cmp-head">
+          <span class="cmp-name">ProprioTrack3R <span class="badge">+ Root pose</span></span>
+        </figcaption>
+        <div class="video-wrap">
+          <video class="cmp-video" muted loop playsinline preload="auto"
+                 src="assets/videos/ablation/propriotrack3r_root.mp4"></video>
+        </div>
+        <div class="scrub">
+          <input type="range" class="scrub-range" min="0" max="1000" value="0" step="1"
+                 aria-label="Scrub prediction with root pose">
+          <span class="scrub-time mono">0:00 / 0:00</span>
+        </div>
+      </figure>
+
+    </div>
+
+    <div class="cmp-controls">
+      <button class="ctrl ctrl-playpause" aria-label="Play or pause all videos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+        <span>Pause</span>
+      </button>
+      <button class="ctrl ctrl-restart" aria-label="Restart all videos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/></svg>
+        <span>Restart</span>
+      </button>
+      <div class="master-scrub">
+        <input type="range" id="abl-master" class="scrub-range" min="0" max="1000" value="0" step="1"
+               aria-label="Scrub all videos together">
+      </div>
+    </div>
+
+    <p class="caption">
+      Both variants use the same proprioceptive history; only the root pose input differs.
+    </p>
+  </div>
+</section>
+
+<section class="section" id="method">
+  <div class="container">
+    <h2 class="section-title">Method</h2>
+    <p class="section-lead">
+      We split scene motion into two pieces that are easier to predict separately: where each point
+      moves relative to the robot, and where the robot's pelvis moves through the world. Composing
+      them gives tracks in a global frame.
+    </p>
+
+    <figure class="figure figure-wide">
+      <img src="static/images/fig2_architecture.png"
+           alt="ProprioTrack3R architecture: modality-specific tokenizers feed a self-attention transformer with pose and flow decoders">
+      <figcaption>
+        <strong>ProprioTrack3R predicts 3D tracks from proprioception.</strong> Modality-specific
+        encoders map the initial scene cloud, proprioceptive history, and optional inputs into a
+        shared token space, while query tokens specify the timesteps to predict. A self-attention
+        transformer jointly processes these tokens and decodes per-point 3D flow and pelvis pose for
+        each query token.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section section-alt" id="results">
+  <div class="container">
+    <h2 class="section-title">Quantitative Results</h2>
+    <p class="section-lead">
+      Results on held-out objects and on both teleop benchmarks. ProprioTrack3R has the lowest
+      dynamic EPE in every column while using no images at all.
+    </p>
+
+    <figure class="table-block">
+      <figcaption>
+        <strong>ProprioTrack3R achieves state-of-the-art 3D point tracking, outperforming
+        vision-based methods.</strong> We also compare against vision baselines given ground-truth
+        depth and pose. <strong>Bold</strong> is best and <u>underline</u> second-best in each column.
+      </figcaption>
+      <div class="table-scroll">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th rowspan="2" class="col-method">Method</th>
+              <th colspan="2">Held-out objects</th>
+              <th colspan="2">Sim G1-Teleop bench</th>
+              <th colspan="2">Real G1-Teleop bench</th>
+            </tr>
+            <tr>
+              <th>Dyn. EPE &darr;</th><th>Dyn. APD &uarr;</th>
+              <th>Dyn. EPE &darr;</th><th>Dyn. APD &uarr;</th>
+              <th>Dyn. EPE &darr;</th><th>Dyn. APD &uarr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="col-method">4RC</td>
+              <td>0.698</td><td>12.3</td><td>0.861</td><td>15.7</td><td>0.668</td><td>13.3</td>
+            </tr>
+            <tr>
+              <td class="col-method">VDPM</td>
+              <td>0.693</td><td>11.5</td><td>0.885</td><td>12.8</td><td>0.694</td><td>7.9</td>
+            </tr>
+            <tr>
+              <td class="col-method">Any4D</td>
+              <td>1.060</td><td>3.5</td><td>1.185</td><td>4.9</td><td>0.844</td><td>3.4</td>
+            </tr>
+            <tr>
+              <td class="col-method">SpaTrackerV2</td>
+              <td>0.977</td><td>8.3</td><td>1.030</td><td>9.0</td><td>0.607</td><td>7.0</td>
+            </tr>
+          </tbody>
+          <tbody class="tbody-group">
+            <tr>
+              <td class="col-method">CoTracker3 + GT geometry</td>
+              <td>0.601</td><td class="second">39.5</td><td>0.510</td><td><strong>54.1</strong></td><td>0.943</td><td>28.3</td>
+            </tr>
+            <tr>
+              <td class="col-method">Any4D (GT)</td>
+              <td>0.668</td><td>16.3</td><td>0.849</td><td>23.7</td><td>0.637</td><td>8.3</td>
+            </tr>
+            <tr>
+              <td class="col-method">SpaTrackerV2 (GT)</td>
+              <td>0.563</td><td>25.6</td><td>0.705</td><td>24.9</td><td class="second">0.299</td><td class="second">33.5</td>
+            </tr>
+          </tbody>
+          <tbody class="tbody-group">
+            <tr class="row-ours">
+              <td class="col-method">ProprioTrack3R</td>
+              <td class="second">0.281</td><td>34.6</td><td class="second">0.406</td><td>32.2</td><td>0.435</td><td>17.7</td>
+            </tr>
+            <tr class="row-ours">
+              <td class="col-method">ProprioTrack3R + root pose</td>
+              <td><strong>0.240</strong></td><td><strong>41.5</strong></td>
+              <td><strong>0.405</strong></td><td class="second">33.2</td>
+              <td><strong>0.195</strong></td><td><strong>43.5</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </figure>
+
+    <figure class="table-block table-narrow">
+      <figcaption>
+        <strong>Root trajectory accuracy after Sim(3) alignment.</strong> Translational RMSE of the
+        estimated ego-camera trajectory (Root ATE) and 1-frame translational relative pose error
+        (RPE), in meters.
+      </figcaption>
+      <div class="table-scroll">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th class="col-method">Method</th>
+              <th>Root ATE &darr;</th>
+              <th>RPE trans &darr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="col-method">SpaTrackV2</td><td><strong>0.182</strong></td><td>0.051</td></tr>
+            <tr><td class="col-method">4RC</td><td>0.320</td><td>0.078</td></tr>
+            <tr><td class="col-method">VDPM</td><td>0.331</td><td>0.068</td></tr>
+            <tr><td class="col-method">Any4D</td><td>0.351</td><td>0.437</td></tr>
+            <tr class="row-ours"><td class="col-method">ProprioTrack3R</td><td class="second">0.230</td><td><strong>0.043</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<script src="static/js/main.js"></script>
+</body>
+</html>

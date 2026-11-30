@@ -1,0 +1,8 @@
+.DS_Store
+
+# Confidential review copy and LaTeX source - do not publish with the site.
+484_ProprioTrack3R_3D_Point_Tr.pdf
+ProprioTrack3R_3DV_2027.zip
+
+# Source renders; the site serves the remuxed MP4s in assets/videos/.
+*.mov
